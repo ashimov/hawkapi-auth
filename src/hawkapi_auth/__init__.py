@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-__version__ = "0.2.0"
+from importlib.metadata import PackageNotFoundError, version
 
 from hawkapi_auth._deps import requires_claims, requires_scopes, requires_user
 from hawkapi_auth._passwords import hash_password, needs_rehash, verify_password
@@ -14,6 +14,11 @@ from hawkapi_auth._tokens import (
     TokenIssuer,
     random_secret,
 )
+
+try:
+    __version__ = version("hawkapi-auth")
+except PackageNotFoundError:  # pragma: no cover - running from a source tree without install
+    __version__ = "0.0.0"
 
 __all__ = [
     "JWTConfig",
