@@ -5,7 +5,6 @@ from __future__ import annotations
 import logging
 import secrets
 import time
-import uuid
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -62,6 +61,20 @@ class TokenIssuer:
     config: JWTConfig
     revocation: RevocationList | None = None
 
+    def __post_init__(self) -> None:
+        # Fail fast on misconfiguration: a missing/weak signing key must surface
+        # at startup, not at the first login (A07).
+        key = self.config.private_key or self.config.secret
+        if not key:
+            raise ValueError("JWTConfig has no secret or private_key")
+        if self.config.algorithm.startswith("HS") and len(key.encode("utf-8")) < 32:
+            raise ValueError("HMAC secret must be at least 32 bytes (RFC 7518 §3.2)")
+        if self.config.audience is None:
+            logger.warning(
+                "JWTConfig.audience is None: aud is not verified, so tokens may be "
+                "accepted across services. Set audience to scope tokens to this service."
+            )
+
     def issue_access(self, subject: str, **extra_claims: Any) -> str:
         return self._issue(
             subject, self.config.access_type, self.config.access_ttl_seconds, extra_claims
@@ -102,7 +115,7 @@ class TokenIssuer:
             "sub": subject,
             "iat": now,
             "exp": now + ttl,
-            "jti": uuid.uuid4().hex,
+            "jti": secrets.token_hex(16),
             "type": token_type,
             **extra,
         }
@@ -155,8 +168,16 @@ class RevocationList:
     """
 
     _store: dict[str, int] = field(default_factory=dict)
+    _warned: bool = False
 
     def revoke(self, jti: str, exp_timestamp: int) -> None:
+        if not self._warned:
+            self._warned = True
+            logger.warning(
+                "RevocationList is in-memory: revocations do not propagate across "
+                "worker processes. Use a shared store (e.g. Redis) for multi-worker "
+                "deployments."
+            )
         self._sweep()
         self._store[jti] = exp_timestamp
 

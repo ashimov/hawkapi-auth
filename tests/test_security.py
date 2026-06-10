@@ -10,7 +10,6 @@ from hawkapi.testing import TestClient
 
 from hawkapi_auth import (
     JWTConfig,
-    TokenError,
     TokenIssuer,
     init_auth,
     random_secret,
@@ -44,10 +43,9 @@ def test_invalid_token_returns_generic_detail(app: HawkAPI) -> None:
 
 
 def test_short_hmac_secret_rejected() -> None:
-    """HS256 with <32-byte secret must refuse to issue."""
-    issuer = TokenIssuer(config=JWTConfig(secret="abc"))
-    with pytest.raises(TokenError, match="HMAC secret"):
-        issuer.issue_access("u")
+    """HS256 with <32-byte secret must refuse at construction (fail fast)."""
+    with pytest.raises(ValueError, match="HMAC secret"):
+        TokenIssuer(config=JWTConfig(secret="abc"))
 
 
 def test_scope_takes_precedence_over_scopes(app: HawkAPI) -> None:

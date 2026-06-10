@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.1 — 2026-06-10
+
+Security hardening.
+
+- ``TokenIssuer`` validates secret/private_key presence and HMAC key length at
+  construction, so misconfiguration fails at startup instead of on the first
+  token issuance (CWE-665).
+- JWT ``jti`` now uses ``secrets.token_hex`` instead of ``uuid4``
+  (CWE-330).
+- A warning is emitted when ``audience`` is unset (audience verification
+  disabled) and the first time an in-memory revoked token is recorded (it does
+  not propagate across worker processes).
+- ``verify_password`` only treats credential mismatch / invalid-hash as a failed
+  check; unexpected errors are logged instead of silently returning ``False``
+  (CWE-755).
+
 ## 0.2.0 — 2026-05-16
 
 Security hardening.

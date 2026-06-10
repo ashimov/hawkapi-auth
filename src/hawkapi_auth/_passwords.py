@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import logging
+
 from argon2 import PasswordHasher, Type
-from argon2.exceptions import VerifyMismatchError
+from argon2.exceptions import InvalidHash, VerifyMismatchError
+
+logger = logging.getLogger("hawkapi_auth")
 
 # Explicit OWASP-aligned parameters (argon2id, 64MiB memory, 3 iterations,
 # parallelism 4). Hash output 32 bytes, salt 16 bytes.
@@ -25,12 +29,18 @@ def hash_password(password: str) -> str:
 def verify_password(password: str, stored_hash: str) -> bool:
     """Constant-time check of *password* against a stored argon2 hash.
 
-    Returns False on mismatch or invalid hash format. Never raises so it is
-    safe to use directly in handler logic.
+    Returns False on mismatch or invalid hash format. Safe to use directly in
+    handler logic — operational errors are logged rather than silently masked
+    as a wrong password.
     """
     try:
         return _hasher.verify(stored_hash, password)
-    except (VerifyMismatchError, Exception):
+    except (VerifyMismatchError, InvalidHash):
+        return False
+    except Exception:
+        # Unexpected error (e.g. OOM, corrupt hash backend) — do not mask as a
+        # wrong password silently; surface it in logs before returning False.
+        logger.error("unexpected error verifying password", exc_info=True)
         return False
 
 
